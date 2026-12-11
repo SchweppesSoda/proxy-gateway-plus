@@ -1,0 +1,22 @@
+{
+  "name": "私有 DNS 网关",
+  "short_name": "私有 DNS 网关",
+  "description": "私有 DNS 网关管理页面",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#071117",
+  "theme_color": "#0b1720",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,635 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101719">
+  <meta name="color-scheme" content="light dark">
+  <meta name="referrer" content="no-referrer">
+  <meta name="application-name" content="私有 DNS 网关">
+  <meta name="apple-mobile-web-app-title" content="私有 DNS 网关">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'">
+  <title>私有 DNS 网关</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <script src="./theme.js"></script>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <div class="ambient ambient-a" aria-hidden="true"></div>
+  <div class="ambient ambient-b" aria-hidden="true"></div>
+
+  <main id="login-view" class="login-shell">
+    <section class="login-card" aria-labelledby="login-title">
+      <div class="brand-mark" aria-hidden="true">P</div>
+      <p class="eyebrow">PRIVATE DNS GATEWAY</p>
+      <h1 id="login-title">登录私有 DNS 网关</h1>
+      <p class="muted">管理出口、分流和网关运行状态。密码只会发送到当前网关。</p>
+      <form id="login-form" autocomplete="off">
+        <label for="login-password">管理密码</label>
+        <div class="field-with-action">
+          <input id="login-password" name="password" type="password" required minlength="12"
+                 autocomplete="current-password" autocapitalize="none" spellcheck="false">
+          <button id="toggle-password" class="field-action" type="button"
+                  aria-label="显示密码" aria-pressed="false">显示</button>
+        </div>
+        <button id="login-submit" class="button primary wide" type="submit" disabled>正在建立安全会话…</button>
+      </form>
+      <p id="login-message" class="form-message" role="alert"></p>
+      <p class="security-note">会话使用 HttpOnly Cookie；配置变更同时校验 CSRF 令牌。</p>
+    </section>
+  </main>
+
+  <div id="app-view" class="app-shell" hidden>
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-mark small" aria-hidden="true">P</div>
+        <div>
+          <p class="eyebrow">PRIVATE DNS GATEWAY</p>
+          <p class="brand-title">私有 DNS 网关</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span id="session-state" class="session-state" title="会话状态">已连接</span>
+        <button id="theme-toggle" class="icon-button theme-toggle" type="button"
+                aria-label="选择界面主题，当前跟随系统" title="界面主题：跟随系统"
+                aria-haspopup="dialog" aria-expanded="false" aria-controls="theme-dialog">
+          <span id="theme-toggle-icon" aria-hidden="true">◐</span>
+          <span class="theme-toggle-label">主题</span>
+        </button>
+        <button id="refresh-button" class="icon-button" type="button" aria-label="刷新当前页面" title="刷新">↻</button>
+        <button id="logout-button" class="button ghost compact" type="button">退出</button>
+      </div>
+    </header>
+
+    <nav class="tab-bar" aria-label="主要功能">
+      <div id="canonical-tab-list" class="tab-list" role="tablist">
+        <button id="tab-overview" class="tab active" type="button" role="tab"
+                aria-selected="true" aria-controls="panel-overview" data-tab="overview"
+                data-mobile-primary>
+          <span aria-hidden="true">◫</span><span>总览</span>
+        </button>
+        <button id="tab-exits" class="tab" type="button" role="tab"
+                aria-selected="false" aria-controls="panel-exits" tabindex="-1" data-tab="exits"
+                data-mobile-primary>
+          <span aria-hidden="true">⇥</span><span>出口</span>
+        </button>
+        <button id="tab-groups" class="tab" type="button" role="tab"
+                aria-selected="false" aria-controls="panel-groups" tabindex="-1" data-tab="groups"
+                data-mobile-primary>
+          <span aria-hidden="true">⇄</span><span aria-label="代理策略组">代理组</span>
+        </button>
+        <button id="tab-rules" class="tab" type="button" role="tab"
+                aria-selected="false" aria-controls="panel-rules" tabindex="-1" data-tab="rules"
+                data-mobile-primary>
+          <span aria-hidden="true">≡</span><span>分流</span>
+        </button>
+        <button id="tab-dns" class="tab" type="button" role="tab"
+                aria-selected="false" aria-controls="panel-dns" tabindex="-1" data-tab="dns">
+          <span aria-hidden="true">◎</span><span>DNS</span>
+        </button>
+        <button id="tab-runtime" class="tab" type="button" role="tab"
+                aria-selected="false" aria-controls="panel-runtime" tabindex="-1" data-tab="runtime">
+          <span aria-hidden="true">⌁</span><span>实时</span>
+        </button>
+        <button id="tab-ops" class="tab" type="button" role="tab"
+                aria-selected="false" aria-controls="panel-ops" tabindex="-1" data-tab="ops">
+          <span aria-hidden="true">⌘</span><span>运维</span>
+        </button>
+      </div>
+      <button id="mobile-more-button" class="mobile-more-button" type="button"
+              aria-haspopup="dialog" aria-expanded="false" aria-controls="mobile-more-dialog">
+        <span aria-hidden="true">•••</span><span>更多</span>
+      </button>
+    </nav>
+
+    <main class="content">
+      <section id="panel-overview" class="panel" role="tabpanel" aria-labelledby="tab-overview">
+        <div class="page-heading">
+          <div>
+            <p class="eyebrow">GATEWAY HEALTH</p>
+            <h1>网关总览</h1>
+          </div>
+          <span id="overview-version" class="chip">版本读取中</span>
+        </div>
+        <div id="overview-cards" class="metric-grid" aria-live="polite">
+          <article class="metric-card skeleton-card"><span></span><span></span></article>
+          <article class="metric-card skeleton-card"><span></span><span></span></article>
+          <article class="metric-card skeleton-card"><span></span><span></span></article>
+          <article class="metric-card skeleton-card"><span></span><span></span></article>
+        </div>
+        <div class="two-column overview-detail-grid">
+          <section class="surface">
+            <div class="section-heading">
+              <div><p class="eyebrow">SERVICES</p><h2>服务状态</h2></div>
+              <span id="overview-health" class="status-pill neutral">检查中</span>
+            </div>
+            <div id="service-list" class="status-list" aria-live="polite"></div>
+          </section>
+          <section class="surface">
+            <div class="section-heading">
+              <div><p class="eyebrow">DOCTOR</p><h2>系统检查</h2></div>
+              <span id="doctor-health" class="status-pill neutral">检查中</span>
+            </div>
+            <div id="doctor-summary" class="doctor-panel" aria-live="polite">
+              <div class="doctor-loading">正在获取自检结果…</div>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section id="panel-exits" class="panel" role="tabpanel" aria-labelledby="tab-exits" hidden>
+        <div class="page-heading">
+          <div><p class="eyebrow">EGRESS</p><h1>出口管理</h1></div>
+          <span id="exit-count" class="chip">0 个出口</span>
+        </div>
+
+        <section class="surface accent-surface">
+          <div class="section-heading">
+            <div><p class="eyebrow">NEW EXIT</p><h2>添加代理节点</h2></div>
+          </div>
+          <form id="exit-form" autocomplete="off">
+            <label for="exit-link">节点链接</label>
+            <textarea id="exit-link" name="link" rows="3" required
+                      autocomplete="off" autocapitalize="none" spellcheck="false"
+                      placeholder="粘贴节点链接，提交后会立即从页面清除"></textarea>
+            <div class="form-row end">
+              <p class="field-help">支持的协议由服务器校验。页面不会回显或记录原始链接。</p>
+              <button class="button primary" type="submit">添加节点</button>
+            </div>
+          </form>
+        </section>
+
+        <div class="two-column wide-left">
+          <section class="surface">
+            <div class="section-heading">
+              <div><p class="eyebrow">EXITS</p><h2>出口列表</h2></div>
+              <button id="test-exits" class="button ghost compact" type="button">测速全部</button>
+            </div>
+            <p class="field-help">测速检查所有实际出口节点（包括 VPS 直出锚点）；故障切换代理策略组本轮不单独测试。手机直连是分流伪目标，不在出口列表中。</p>
+            <div id="exit-list" class="card-list" aria-live="polite"></div>
+          </section>
+          <div class="stack">
+            <section class="surface">
+              <div class="section-heading"><div><p class="eyebrow">DEFAULT</p><h2>默认出口</h2></div></div>
+              <form id="default-exit-form">
+                <label for="default-exit">其余国际流量</label>
+                <select id="default-exit" name="tag" required></select>
+                <p class="field-help">内建 direct 表示流量先到 VPS，再由 VPS 本机直出；手机本地直连请在“分流”中设置。</p>
+                <button class="button secondary wide" type="submit">保存默认出口</button>
+              </form>
+            </section>
+            <section class="surface">
+              <div class="section-heading">
+                <div><p class="eyebrow">ORDER</p><h2>出口顺序</h2></div>
+                <button id="save-order" class="button ghost compact" type="button" disabled>保存</button>
+              </div>
+              <ol id="exit-order" class="order-list" aria-label="出口顺序"></ol>
+            </section>
+          </div>
+        </div>
+
+        <section class="surface explainer">
+          <div><p class="eyebrow">POLICY GROUPS</p><h2>代理策略组已独立管理</h2></div>
+          <p>四种组类型、嵌套组和代理提供器均在“代理策略组”页面统一配置。</p>
+          <button class="button ghost" type="button" data-go-tab="groups">前往代理策略组</button>
+        </section>
+      </section>
+
+      <section id="panel-groups" class="panel" role="tabpanel" aria-labelledby="tab-groups" hidden>
+        <div class="page-heading">
+          <div><p class="eyebrow">POLICY GROUPS</p><h1>代理策略组</h1></div>
+          <span id="group-count" class="chip">0 个代理策略组</span>
+        </div>
+        <section class="surface accent-surface">
+          <div class="section-heading">
+            <div><p class="eyebrow">CONFIGURATION</p><h2 id="group-editor-title">创建代理策略组</h2></div>
+            <button id="group-cancel-edit" class="button ghost compact" type="button" hidden>取消编辑</button>
+          </div>
+          <form id="group-form" autocomplete="off">
+            <div class="group-editor-grid">
+              <div><label for="group-name">代理策略组名称</label><input id="group-name" required autocapitalize="none" spellcheck="false" aria-describedby="group-name-help"><p id="group-name-help" class="field-help">支持中文、空格、emoji 和常见符号，最多 64 个字符。</p></div>
+              <div><label for="group-type">组类型</label><select id="group-type"><option value="select">手动选择（select）</option><option value="url-test">自动测速（url-test）</option><option value="fallback">故障切换（fallback）</option><option value="load-balance">负载均衡（load-balance）</option></select></div>
+              <section class="selection-field" aria-labelledby="group-members-label">
+                <div class="selection-field-heading"><div><span id="group-members-label" class="field-label">组成员</span><p class="field-help">可添加代理节点、其他代理策略组或内建动作；顺序会保留。</p></div><button id="group-add-member" class="button ghost compact" type="button">添加成员</button></div>
+                <div id="group-member-chips" class="selection-chips" role="list" aria-label="已选组成员"></div>
+              </section>
+              <section class="selection-field" aria-labelledby="group-providers-label">
+                <div class="selection-field-heading"><div><span id="group-providers-label" class="field-label">代理提供器（Provider）</span><p class="field-help">可选；Provider 提供的节点会由 Mihomo 在运行时展开。</p></div><button id="group-add-provider" class="button ghost compact" type="button">添加 Provider</button></div>
+                <div id="group-provider-chips" class="selection-chips" role="list" aria-label="已选代理提供器"></div>
+              </section>
+            </div>
+            <div id="group-probe-options" class="inline-form">
+              <div class="grow"><label for="group-url">探测 URL</label><input id="group-url" type="url" value="https://www.gstatic.com/generate_204"></div>
+              <div><label for="group-interval">间隔（秒）</label><input id="group-interval" type="number" min="1" max="604800" value="180"></div>
+              <div id="group-tolerance-wrap"><label for="group-tolerance">容差（ms）</label><input id="group-tolerance" type="number" min="0" max="65535" value="50"></div>
+              <div id="group-strategy-wrap"><label for="group-strategy">负载策略</label><select id="group-strategy"><option value="consistent-hashing">consistent-hashing</option><option value="round-robin">round-robin</option><option value="sticky-sessions">sticky-sessions</option></select></div>
+            </div>
+            <div class="option-switch-grid" aria-label="代理策略组可选设置">
+              <label class="option-switch"><span><b>按需测速</b><small>lazy</small></span><input id="group-lazy" type="checkbox" role="switch"><i aria-hidden="true"></i></label>
+              <label class="option-switch"><span><b>禁用 UDP</b><small>disable-udp</small></span><input id="group-disable-udp" type="checkbox" role="switch"><i aria-hidden="true"></i></label>
+              <label class="option-switch"><span><b>隐藏代理策略组</b><small>hidden</small></span><input id="group-hidden" type="checkbox" role="switch"><i aria-hidden="true"></i></label>
+            </div>
+            <div class="form-row end"><p class="field-help">保存前会校验配置；校验失败不会应用任何更改。</p><button id="group-submit" class="button primary" type="submit">创建代理策略组</button></div>
+          </form>
+        </section>
+        <section class="surface">
+          <div class="section-heading"><div><p class="eyebrow">ALL GROUPS</p><h2>全部代理策略组</h2></div></div>
+          <p class="field-help">select 的“临时切换”只改变 Mihomo 当前运行态，不写入权威模型，重启后可能恢复。</p>
+          <div id="group-list" class="card-list" aria-live="polite"></div>
+        </section>
+      </section>
+
+      <section id="panel-rules" class="panel" role="tabpanel" aria-labelledby="tab-rules" hidden>
+        <div class="page-heading">
+          <div><p class="eyebrow">ROUTING</p><h1>分流管理</h1></div>
+          <span id="rule-count" class="chip">0 条规则</span>
+        </div>
+        <div class="two-column">
+          <section class="surface">
+            <div class="section-heading"><div><p class="eyebrow">DOMAIN RULE</p><h2>添加域名规则</h2></div></div>
+            <form id="rule-form" class="inline-form">
+              <div class="grow">
+                <label for="rule-domain">域名</label>
+                <input id="rule-domain" name="domain" type="text" required
+                       autocapitalize="none" spellcheck="false" placeholder="example.com">
+              </div>
+              <div>
+                <label for="rule-target">目标</label>
+                <select id="rule-target" name="target" required></select>
+              </div>
+              <button class="button primary" type="submit">添加规则</button>
+            </form>
+            <p class="field-help">选择“手机直连”时，DNS 返回真实地址，流量不会经过 VPS。</p>
+          </section>
+          <section class="surface">
+            <div class="section-heading"><div><p class="eyebrow">RULESET</p><h2>添加规则集</h2></div></div>
+            <form id="ruleset-form">
+              <label for="ruleset-url">规则集 URL</label>
+              <input id="ruleset-url" name="url" type="url" required
+                     autocapitalize="none" spellcheck="false" placeholder="https://…">
+              <div class="inline-form">
+                <div class="grow">
+                  <label for="ruleset-label">显示名称（可选）</label>
+                  <input id="ruleset-label" name="label" maxlength="64" placeholder="例如 OpenAI">
+                </div>
+                <div>
+                  <label for="ruleset-target">目标</label>
+                  <select id="ruleset-target" name="target" required></select>
+                </div>
+                <div>
+                  <label for="ruleset-behavior">类型</label>
+                  <select id="ruleset-behavior" name="behavior">
+                    <option value="">自动识别</option>
+                    <option value="domain">域名</option>
+                    <option value="ipcidr">IP CIDR</option>
+                    <option value="classical">经典规则</option>
+                  </select>
+                </div>
+                <button class="button secondary" type="submit">添加</button>
+              </div>
+              <p class="field-help">规则集可选“手机直连”：匹配域名由 MosDNS 返回真实地址，手机不会把连接送到 VPS。</p>
+            </form>
+          </section>
+        </div>
+        <section class="surface">
+          <div class="section-heading"><div><p class="eyebrow">RULES</p><h2>域名规则</h2></div></div>
+          <div id="rule-list" class="table-list" aria-live="polite"></div>
+        </section>
+        <section class="surface">
+          <div class="section-heading"><div><p class="eyebrow">RULESETS</p><h2>规则集</h2></div></div>
+          <div id="ruleset-list" class="table-list" aria-live="polite"></div>
+        </section>
+        <section class="surface diagnostic-surface">
+          <div class="section-heading">
+            <div><p class="eyebrow">ROUTE DIAGNOSTIC</p><h2>域名路由诊断</h2></div>
+          </div>
+          <form id="route-diagnostic-form" class="inline-form">
+            <div class="grow">
+              <label for="route-diagnostic-domain">要检查的域名</label>
+              <input id="route-diagnostic-domain" name="domain" type="text" required
+                     autocapitalize="none" spellcheck="false" placeholder="example.com">
+            </div>
+            <button class="button secondary" type="submit">诊断路由</button>
+          </form>
+          <p class="field-help">结果会明确标注“实测验证”“规则推演”或“不确定”，不会把推演结果冒充网络实测。</p>
+          <div id="route-diagnostic-result" class="diagnostic-result" aria-live="polite"></div>
+        </section>
+      </section>
+
+      <section id="panel-dns" class="panel" role="tabpanel" aria-labelledby="tab-dns" hidden>
+        <div class="page-heading">
+          <div><p class="eyebrow">RESOLVERS</p><h1>DNS 上游</h1></div>
+        </div>
+        <div class="two-column">
+          <section class="surface">
+            <div class="section-heading">
+              <div><p class="eyebrow">REMOTE</p><h2>国际解析</h2></div>
+              <span class="status-dot good" aria-label="代理域名使用"></span>
+            </div>
+            <div class="dns-current-block">
+              <p class="dns-current-label">当前国际 DNS 上游</p>
+              <div id="dns-current-remote" class="dns-current-list" role="list" aria-live="polite"></div>
+              <p class="field-help">为保护凭据，地址可能省略路径或查询参数；此处仅供核对。</p>
+            </div>
+            <form id="dns-remote-form" class="dns-replace-form" autocomplete="off">
+              <label for="dns-remote">替换为完整地址，每行一个</label>
+              <textarea id="dns-remote" name="addresses" rows="7" required
+                        autocomplete="off" autocapitalize="none" spellcheck="false"
+                        placeholder="留空表示不修改；请手动输入完整地址"></textarea>
+              <p class="field-help">请手动输入完整地址。提交后，输入内容会立即从页面清除。</p>
+              <button class="button primary wide" type="submit">替换国际上游</button>
+            </form>
+          </section>
+          <section class="surface">
+            <div class="section-heading">
+              <div><p class="eyebrow">LOCAL</p><h2>国内解析</h2></div>
+              <span class="status-dot info" aria-label="直连域名使用"></span>
+            </div>
+            <div class="dns-current-block">
+              <p class="dns-current-label">当前国内 DNS 上游</p>
+              <div id="dns-current-local" class="dns-current-list" role="list" aria-live="polite"></div>
+              <p class="field-help">为保护凭据，地址可能省略路径或查询参数；此处仅供核对。</p>
+            </div>
+            <form id="dns-local-form" class="dns-replace-form" autocomplete="off">
+              <label for="dns-local">替换为完整地址，每行一个</label>
+              <textarea id="dns-local" name="addresses" rows="7" required
+                        autocomplete="off" autocapitalize="none" spellcheck="false"
+                        placeholder="留空表示不修改；请手动输入完整地址"></textarea>
+              <p class="field-help">请手动输入完整地址。提交后，输入内容会立即从页面清除。</p>
+              <button class="button secondary wide" type="submit">替换国内上游</button>
+            </form>
+          </section>
+        </div>
+        <section class="surface explainer">
+          <div>
+            <p class="eyebrow">DIRECT FIRST</p>
+            <h2>直连例外不在这里添加</h2>
+          </div>
+          <p>要让某个境内或特殊端口网站不经过 VPS，请到“分流”新增域名并选择“手机直连”。这会同时更新 DNS 直连表和冲突的劫持规则。</p>
+          <button class="button ghost" type="button" data-go-tab="rules">前往分流</button>
+        </section>
+      </section>
+
+      <section id="panel-runtime" class="panel" role="tabpanel" aria-labelledby="tab-runtime" hidden>
+        <div class="page-heading">
+          <div><p class="eyebrow">LIVE VIEW</p><h1>实时状态</h1></div>
+          <div class="toolbar">
+            <label class="compact-label" for="log-lines">日志行数</label>
+            <select id="log-lines">
+              <option value="50">50</option>
+              <option value="100" selected>100</option>
+              <option value="200">200</option>
+            </select>
+            <button id="runtime-refresh" class="button secondary compact" type="button">刷新</button>
+          </div>
+        </div>
+        <div class="runtime-grid">
+          <section class="surface">
+            <div class="section-heading"><div><p class="eyebrow">RUNTIME</p><h2>内核运行信息</h2></div></div>
+            <div id="runtime-summary" class="runtime-summary" aria-live="polite"></div>
+          </section>
+          <section class="surface">
+            <div class="section-heading"><div><p class="eyebrow">TRAFFIC</p><h2>当前连接与流量</h2></div></div>
+            <div id="traffic-summary" class="traffic-summary" aria-live="polite"></div>
+          </section>
+          <section class="surface logs-surface">
+            <div class="section-heading">
+              <div><p class="eyebrow">SAFE LOGS</p><h2>运行日志</h2></div>
+              <span class="chip subtle">敏感内容已遮盖</span>
+            </div>
+            <pre id="runtime-logs" class="logs" tabindex="0" aria-label="运行日志">等待加载…</pre>
+          </section>
+        </div>
+        <p class="field-help">连接数为当前活动连接；流量从 Mihomo 本次启动后累计。日志中的敏感内容已在服务器端遮盖。</p>
+      </section>
+
+      <section id="panel-ops" class="panel" role="tabpanel" aria-labelledby="tab-ops" hidden>
+        <div class="page-heading">
+          <div><p class="eyebrow">OPERATIONS</p><h1>运维操作</h1></div>
+        </div>
+        <div class="two-column">
+          <section class="surface">
+            <div class="section-heading"><div><p class="eyebrow">SETTINGS</p><h2>网络运行模式</h2></div></div>
+            <div id="settings-summary" class="kv-list"></div>
+            <form id="tfo-form" class="toggle-row">
+              <div>
+                <label for="tfo-enabled">TCP Fast Open</label>
+                <p class="field-help">降低支持端的 TCP 握手延迟，不支持时自动回落。</p>
+              </div>
+              <label class="switch">
+                <input id="tfo-enabled" name="enabled" type="checkbox">
+                <span aria-hidden="true"></span>
+              </label>
+              <button class="button secondary compact" type="submit">应用</button>
+            </form>
+          </section>
+          <section class="surface">
+            <div class="section-heading"><div><p class="eyebrow">MAINTENANCE</p><h2>日常维护</h2></div></div>
+            <div class="action-list">
+              <button class="action-button" type="button" data-operation="restart">
+                <span><b>重启网关服务</b><small>重载 Mihomo 与 MosDNS</small></span><span aria-hidden="true">›</span>
+              </button>
+              <button class="action-button" type="button" data-operation="rules-update">
+                <span><b>更新规则库</b><small>刷新 geosite 和已订阅规则集</small></span><span aria-hidden="true">›</span>
+              </button>
+              <button class="action-button" type="button" data-operation="snapshot">
+                <span><b>创建本机快照</b><small>为维护操作保留恢复点</small></span><span aria-hidden="true">›</span>
+              </button>
+            </div>
+          </section>
+        </div>
+        <div class="two-column">
+          <section class="surface danger-zone">
+            <div class="section-heading"><div><p class="eyebrow">ROLLBACK</p><h2>回滚快照</h2></div></div>
+            <form id="rollback-form" class="inline-form">
+              <div class="grow">
+                <label for="rollback-snapshot">精确快照</label>
+                <select id="rollback-snapshot" name="snapshotId" required disabled>
+                  <option value="">正在读取快照清单…</option>
+                </select>
+                <p id="rollback-snapshot-detail" class="field-help">回滚使用稳定快照 ID，不会因新快照插入而改变目标。</p>
+              </div>
+              <button class="button danger" type="submit" data-maintenance-control disabled>确认回滚</button>
+            </form>
+          </section>
+          <section class="surface upgrade-zone">
+            <div class="section-heading"><div><p class="eyebrow">SOFTWARE</p><h2>软件升级</h2></div></div>
+            <p class="muted">升级到最新发布版本。服务可能短暂中断；服务器会在升级前创建快照并执行健康门检查。</p>
+            <button id="software-update" class="button warning wide" type="button"
+                    data-maintenance-control>检查并开始升级</button>
+          </section>
+        </div>
+        <section class="surface config-io-surface">
+          <div class="section-heading">
+            <div><p class="eyebrow">MANAGED CONFIG I/O</p><h2>配置导入与导出</h2></div>
+            <span class="chip subtle">始终转换为 PDG 受管模型</span>
+          </div>
+          <div class="config-io-grid">
+            <div class="config-io-column">
+              <h3>导出当前配置</h3>
+              <p class="field-help">每次导出都要重新输入管理密码。导出不会进入维护任务或日志。</p>
+              <div class="config-export-actions">
+                <button class="button secondary" type="button" data-export-kind="pdg">PDG 配置包</button>
+                <button class="button secondary" type="button" data-export-kind="mihomo">Mihomo YAML</button>
+                <button class="button secondary" type="button" data-export-kind="mosdns">MosDNS YAML</button>
+              </div>
+            </div>
+            <form id="config-import-form" class="config-io-column">
+              <h3>导入外部配置</h3>
+              <label for="config-import-kind">配置类型</label>
+              <select id="config-import-kind" required>
+                <option value="mihomo">Mihomo YAML / 安全归档</option>
+                <option value="mosdns">MosDNS YAML</option>
+                <option value="pdg">PDG 配置包 / 旧版模型</option>
+              </select>
+              <label for="config-import-file">选择文件</label>
+              <input id="config-import-file" type="file" required
+                     accept=".yaml,.yml,.json,.zip,.gz,.tgz,application/yaml,application/json,application/zip">
+              <div class="template-links">
+                <a href="/templates/mihomo-import.example.yaml" download>Mihomo 导入模板</a>
+                <a href="/templates/mosdns-import.example.yaml" download>MosDNS 导入模板</a>
+              </div>
+              <button id="config-import-preview" class="button secondary" type="submit"
+                      data-config-maintenance-control>安全预览</button>
+            </form>
+          </div>
+          <div id="config-import-result" class="import-preview" aria-live="polite" hidden></div>
+        </section>
+        <div id="operation-result" class="operation-result" aria-live="polite"></div>
+        <section class="surface jobs-surface">
+          <div class="section-heading">
+            <div><p class="eyebrow">MAINTENANCE JOBS</p><h2>最近维护任务</h2></div>
+            <span id="maintenance-job-health" class="status-pill neutral">正在读取</span>
+          </div>
+          <div id="maintenance-job-list" class="job-list" aria-live="polite">
+            <div class="loading-state">正在读取最近任务…</div>
+          </div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+  <dialog id="theme-dialog" class="theme-dialog" aria-modal="true"
+          aria-labelledby="theme-dialog-title">
+    <section class="theme-sheet">
+      <div class="theme-heading">
+        <div>
+          <h2 id="theme-dialog-title">界面主题</h2>
+          <p class="field-help">选择后立即生效，并保存在当前浏览器的一枚普通 Cookie 中。</p>
+        </div>
+        <button id="theme-dialog-close" class="icon-button" type="button"
+                aria-label="关闭主题选择">×</button>
+      </div>
+      <div class="theme-options" role="group" aria-label="界面主题">
+        <button class="theme-option" type="button" data-theme-mode="system" aria-pressed="true">
+          <span class="theme-option-icon" aria-hidden="true">◐</span>
+          <span><b>跟随系统</b><small>随设备的深浅色设置自动切换</small></span>
+          <span class="theme-option-check" aria-hidden="true">✓</span>
+        </button>
+        <button class="theme-option" type="button" data-theme-mode="light" aria-pressed="false">
+          <span class="theme-option-icon" aria-hidden="true">☀</span>
+          <span><b>浅色</b><small>始终使用明亮界面</small></span>
+          <span class="theme-option-check" aria-hidden="true">✓</span>
+        </button>
+        <button class="theme-option" type="button" data-theme-mode="dark" aria-pressed="false">
+          <span class="theme-option-icon" aria-hidden="true">☾</span>
+          <span><b>深色</b><small>始终使用深色界面</small></span>
+          <span class="theme-option-check" aria-hidden="true">✓</span>
+        </button>
+      </div>
+    </section>
+  </dialog>
+
+  <dialog id="mobile-more-dialog" class="mobile-more-dialog" aria-modal="true"
+          aria-labelledby="mobile-more-title">
+    <section class="mobile-more-sheet">
+      <div class="mobile-more-heading">
+        <div><p class="eyebrow">MORE</p><h2 id="mobile-more-title">更多功能</h2></div>
+        <button id="mobile-more-close" class="icon-button" type="button" aria-label="关闭更多功能">×</button>
+      </div>
+      <nav id="mobile-more-items" class="mobile-more-items" aria-label="更多功能"></nav>
+    </section>
+  </dialog>
+
+  <dialog id="confirm-dialog" class="confirm-dialog" aria-labelledby="confirm-title">
+    <form method="dialog">
+      <p class="eyebrow">PLEASE CONFIRM</p>
+      <h2 id="confirm-title">确认操作</h2>
+      <p id="confirm-message" class="muted"></p>
+      <div class="dialog-actions">
+        <button id="confirm-cancel" class="button ghost" value="cancel">取消</button>
+        <button id="confirm-accept" class="button danger" value="confirm">确认</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="export-config-dialog" class="confirm-dialog secure-entry-dialog"
+          aria-labelledby="export-config-title">
+    <form id="export-config-form" method="dialog" autocomplete="off">
+      <p class="eyebrow">PASSWORD RE-AUTHENTICATION</p>
+      <h2 id="export-config-title">导出受管配置</h2>
+      <p class="muted">请输入当前管理密码。密码只用于本次校验，不会写入任务或日志。</p>
+      <label for="export-config-password">管理密码</label>
+      <input id="export-config-password" type="password" required maxlength="1024"
+             autocomplete="current-password">
+      <div class="dialog-actions">
+        <button class="button ghost" value="cancel" type="button" data-export-cancel>取消</button>
+        <button id="export-config-submit" class="button warning" type="submit">验证并下载</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="replace-exit-dialog" class="confirm-dialog secure-entry-dialog"
+          aria-labelledby="replace-exit-title">
+    <form id="replace-exit-form" method="dialog" autocomplete="off">
+      <p class="eyebrow">SECURE REPLACE</p>
+      <h2 id="replace-exit-title">更新节点连接</h2>
+      <p id="replace-exit-message" class="muted"></p>
+      <label for="replace-exit-link">新的节点链接</label>
+      <textarea id="replace-exit-link" name="link" rows="4" required
+                autocomplete="off" autocapitalize="none" spellcheck="false"
+                placeholder="提交后会立即从页面清除"></textarea>
+      <p class="field-help">服务器会强制保留当前出口 tag；原始链接不会回显，也不会写入页面任务记录。</p>
+      <div class="dialog-actions">
+        <button class="button ghost" type="button" data-action="cancel-replace-exit">取消</button>
+        <button class="button warning" type="submit">继续确认</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="text-entry-dialog" class="confirm-dialog text-entry-dialog"
+          aria-labelledby="text-entry-title">
+    <form id="text-entry-form" method="dialog" autocomplete="off">
+      <h2 id="text-entry-title">编辑名称</h2>
+      <p id="text-entry-message" class="muted"></p>
+      <label id="text-entry-label" for="text-entry-value">名称</label>
+      <input id="text-entry-value" type="text" required autocapitalize="none" spellcheck="false">
+      <p id="text-entry-help" class="field-help"></p>
+      <div class="dialog-actions">
+        <button class="button ghost" type="button" data-text-entry-cancel>取消</button>
+        <button id="text-entry-submit" class="button primary" type="submit">保存</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="group-picker-dialog" class="picker-dialog" aria-labelledby="group-picker-title">
+    <section class="picker-sheet">
+      <div class="picker-heading">
+        <div><h2 id="group-picker-title">添加成员</h2><p id="group-picker-help" class="field-help"></p></div>
+        <button id="group-picker-close" class="icon-button" type="button" aria-label="关闭选择器">×</button>
+      </div>
+      <label for="group-picker-search">搜索</label>
+      <input id="group-picker-search" type="search" autocomplete="off" placeholder="输入名称筛选">
+      <div id="group-picker-options" class="picker-options" role="listbox" aria-label="可选项目"></div>
+    </section>
+  </dialog>
+
+  <noscript>
+    <div class="noscript">私有 DNS 网关需要启用 JavaScript。</div>
+  </noscript>
+</body>
+</html>
